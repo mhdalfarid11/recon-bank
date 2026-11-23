@@ -1,0 +1,27 @@
+<CodeBlock language="gitignore" editable>
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+Dependencies
+/vendor/
+node_modules/
+Runtime and sensitive files
+/storage/imports/*
+!/storage/imports/.gitkeep
+/storage/exports/*
+!/storage/exports/.gitkeep
+*.log
+Temporary files
+*.tmp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+IDE
+.vscode/
+.idea/
+Operating system
+desktop.ini
+</CodeBlock>
