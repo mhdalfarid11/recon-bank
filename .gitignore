@@ -25,3 +25,6 @@ IDE
 Operating system
 desktop.ini
 </CodeBlock>
+
+# Local database credentials
+/app/config/database.php

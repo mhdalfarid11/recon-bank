@@ -1,0 +1,4 @@
+transaction_date,reference,description,amount,direction,external_transaction_id
+2026-11-24,TEST001,Pembayaran Simulasi,1500000.00,CREDIT,EXT-TEST-001
+2026-11-24,TEST002,Transfer Simulasi,750000.00,DEBIT,EXT-TEST-002
+2026-11-24,TEST003,Setoran Simulasi,500000.00,CREDIT,EXT-TEST-003

@@ -1,0 +1,4 @@
+transaction_date,reference,description,amount,direction,bank_transaction_id
+2026-11-24,BANK001,Simulasi Transfer Masuk,1500000.00,CREDIT,BANK-TEST-001
+2026-11-24,BANK002,Simulasi Pembayaran,750000.00,DEBIT,BANK-TEST-002
+2026-11-24,BANK003,Simulasi Setoran,500000.00,CREDIT,BANK-TEST-003
