@@ -170,6 +170,25 @@ C:\xampp\php\php.exe tests\test_excel_export.php
 C:\xampp\php\php.exe tests\test_pdf_export.php
 ```
 
+### Akun Pengujian Development
+
+Akun berikut hanya untuk environment development/testing dan wajib
+dinonaktifkan sebelum production:
+
+| Username | Password | Role |
+|---|---|---|
+| `finance_test` | `ReconBank@2026` | Finance Staff |
+| `admin_test` | `AdminRB#2026!` | Administrator |
+| `auditor_test` | `AuditorRB#2026!` | Auditor |
+
+Jika password akun uji berubah, kembalikan dengan:
+
+```powershell
+C:\xampp\php\php.exe tests\reset_test_password.php
+```
+
+Script tersebut menolak berjalan jika `APP_ENV=production`.
+
 Hasil regression terakhir didokumentasikan pada
 `docs/testing/FINAL_REGRESSION_REPORT.md`.
 
