@@ -1,16 +1,18 @@
 <?php
 
+require_once __DIR__ . '/../../app/services/CsrfService.php';
+
 $canImport = in_array(
     $user['role_name'] ?? '',
     ['Administrator', 'Finance Staff'],
     true
 );
 
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+if (!isset($importToken) || !is_string($importToken)) {
+    $importToken = CsrfService::token('import');
 }
 
-$csrfToken = $_SESSION['csrf_token'];
+$csrfToken = $importToken;
 $search = $search ?? '';
 $accountId = $accountId ?? null;
 $direction = $direction ?? '';

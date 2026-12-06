@@ -41,11 +41,12 @@ final class Authorization
         $user = $stmt->fetch();
 
         if (!$user) {
-            AuthService::logout();
+            AuthService::logout(false, 'ACCOUNT_INACTIVE');
             return null;
         }
 
-        // Perbarui data pengguna di session.
+        // Perbarui data pengguna di session tanpa mengubah metadata
+        // timeout session.
         $_SESSION['user'] = $user;
 
         return $user;
@@ -63,12 +64,14 @@ final class Authorization
 
         if (!$user) {
             http_response_code(401);
-            exit('401 - Unauthorized. Silakan login kembali.');
+            echo '401 - Unauthorized. Silakan login kembali.';
+            exit(1);
         }
 
         if (!in_array($user['role_name'], $allowedRoles, true)) {
             http_response_code(403);
-            exit('403 - Forbidden. Anda tidak memiliki akses.');
+            echo '403 - Forbidden. Anda tidak memiliki akses.';
+            exit(1);
         }
 
         return $user;

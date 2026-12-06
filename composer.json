@@ -1,0 +1,19 @@
+{
+    "name": "reconbank/reconciliation-system",
+    "description": "Bank Reconciliation Management System",
+    "type": "project",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "mhdalfarid11",
+            "email": "mhdalfarid11@gmail.com"
+        }
+    ],
+    "require": {
+        "phpoffice/phpspreadsheet": "1.30.9",
+        "dompdf/dompdf": "3.1.6"
+    },
+    "scripts": {
+        "test": "@php tests/run_all.php"
+    }
+}

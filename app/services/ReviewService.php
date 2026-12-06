@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/Database.php';
 require_once __DIR__ . '/Authorization.php';
+require_once __DIR__ . '/AuditService.php';
 
 final class ReviewService
 {
@@ -226,8 +227,23 @@ final class ReviewService
 
         $pdo = Database::connect();
 
+        $pdo->setAttribute(
+            PDO::ATTR_ERRMODE,
+            PDO::ERRMODE_EXCEPTION
+        );
+
+        if ($pdo->inTransaction()) {
+            throw new RuntimeException(
+                'Koneksi sudah memiliki transaksi aktif.'
+            );
+        }
+
         try {
-            $pdo->beginTransaction();
+            if (!$pdo->beginTransaction()) {
+                throw new RuntimeException(
+                    'Gagal memulai transaksi pemeriksaan.'
+                );
+            }
 
             $stmt = $pdo->prepare("
                 SELECT
@@ -289,48 +305,37 @@ final class ReviewService
                 );
             }
 
-            $details = json_encode([
-                'run_id' => (int) $match['run_id'],
-                'match_status' => $match['match_status'],
-                'previous_review_status' => 'PENDING',
-                'new_review_status' => $decision,
-                'review_reason' => $reason
-            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-            if ($details === false) {
+            // =========================================
+            // CENTRALIZED MANUAL REVIEW AUDIT TRAIL
+            // =========================================
+
+            AuditService::log(
+                $pdo,
+                (int) $user['id'],
+                'MANUAL_REVIEW_' . $decision,
+                'RECONCILIATION_MATCH',
+                $matchId,
+                [
+                    'module' => 'MANUAL_REVIEW',
+                    'status' => 'SUCCESS',
+                    'run_id' => (int) $match['run_id'],
+                    'match_id' => $matchId,
+                    'match_status' => $match['match_status'],
+                    'previous_review_status' =>
+                    $match['review_status'],
+                    'new_review_status' => $decision,
+                    'review_reason' => $reason
+                ]
+            );
+
+            // Commit hanya setelah audit berhasil.
+            if (!$pdo->commit()) {
                 throw new RuntimeException(
-                    'Gagal membuat detail audit log.'
+                    'Gagal menyelesaikan transaksi pemeriksaan.'
                 );
             }
 
-            $audit = $pdo->prepare("
-                INSERT INTO audit_logs (
-                    user_id,
-                    action,
-                    entity_type,
-                    entity_id,
-                    ip_address,
-                    details
-                ) VALUES (
-                    :user_id,
-                    :action,
-                    :entity_type,
-                    :entity_id,
-                    :ip_address,
-                    :details
-                )
-            ");
-
-            $audit->execute([
-                'user_id' => (int) $user['id'],
-                'action' => 'MANUAL_REVIEW_' . $decision,
-                'entity_type' => 'RECONCILIATION_MATCH',
-                'entity_id' => $matchId,
-                'ip_address' => $_SERVER['REMOTE_ADDR'] ?? null,
-                'details' => $details
-            ]);
-
-            $pdo->commit();
 
             return [
                 'success' => true,

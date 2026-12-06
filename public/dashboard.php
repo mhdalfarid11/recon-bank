@@ -8,16 +8,18 @@ require_once __DIR__ . '/../app/services/DashboardService.php';
 require_once __DIR__ . '/../app/services/TransactionService.php';
 require_once __DIR__ . '/../app/services/ReviewService.php';
 require_once __DIR__ . '/../app/services/Authorization.php';
+require_once __DIR__ . '/../app/services/ReportService.php';
+require_once __DIR__ .
+    '/../app/services/AuditLogService.php';
 
 
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
-// Token CSRF untuk formulir pemeriksaan manual.
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+require_once __DIR__ .
+    '/../app/services/SessionService.php';
+require_once __DIR__ .
+    '/../app/services/CsrfService.php';
+
+SessionService::start();
 
 $user = AuthService::currentUser();
 
@@ -25,6 +27,11 @@ if (!$user) {
     header('Location: index.php');
     exit;
 }
+
+// Token CSRF terpusat per konteks formulir.
+$importToken = CsrfService::token('import');
+$reviewToken = CsrfService::token('manual_review');
+$logoutToken = CsrfService::token('logout');
 
 $importPreview = $_SESSION['import_preview'] ?? null;
 $importError = $_SESSION['import_error'] ?? null;
@@ -49,6 +56,7 @@ $views = [
     'results' => 'Hasil Rekonsiliasi',
     'audit' => 'Riwayat Pemeriksaan',
     'reports' => 'Export Laporan',
+    'system_audit' => 'System Audit Trail',
 ];
 
 $activeView = $_GET['view'] ?? 'overview';
@@ -177,19 +185,307 @@ $summary = [
 $pending = [];
 $history = [];
 
-if ($activeView === 'audit') {
-    if (!$canReview) {
-        http_response_code(403);
-        exit('403 - Anda tidak memiliki akses ke halaman pemeriksaan.');
-    }
 
-    // Verifikasi ulang hak akses berdasarkan data terbaru di database.
-    Authorization::requireRole(['Administrator', 'Auditor']);
+if ($activeView === 'audit') {
+
+    // Verifikasi hak akses terbaru dari database.
+    $user = Authorization::requireRole([
+        'Administrator',
+        'Auditor'
+    ]);
+
+    // Perbarui informasi pengguna.
+    $role = $user['role_name'];
+    $fullName = $user['full_name'];
+
+    $canReview = in_array(
+        $role,
+        ['Administrator', 'Auditor'],
+        true
+    );
 
     $summary = ReviewService::getReviewSummary();
     $pending = ReviewService::getPendingReviews(100, 0);
     $history = ReviewService::getReviewHistory(100, 0);
 }
+
+
+
+/**
+ * REPORTING MODULE
+ */
+$reportAccounts = [];
+$reportRuns = [];
+$reportDetails = [];
+$reportSelectedRun = null;
+$reportError = null;
+
+$reportAllowedStatuses = [
+    'PROCESSING',
+    'COMPLETED'
+];
+
+$reportFilters = [
+    'account_id' => '',
+    'date_from' => '',
+    'date_to' => '',
+    'status' => ''
+];
+
+if ($activeView === 'reports') {
+
+    // Server-side authorization.
+    $user = Authorization::requireRole([
+        'Administrator',
+        'Finance Staff',
+        'Auditor'
+    ]);
+
+    $role = $user['role_name'];
+    $fullName = $user['full_name'];
+
+    try {
+        $reportService = new ReportService();
+        $reportAccounts = $reportService->getAccounts();
+
+        // Membaca dan memvalidasi parameter GET.
+        foreach ($reportFilters as $key => $value) {
+            $input = $_GET[$key] ?? '';
+
+            if (!is_string($input)) {
+                throw new InvalidArgumentException(
+                    'Parameter filter tidak valid.'
+                );
+            }
+
+            $reportFilters[$key] = trim($input);
+        }
+
+        // Validasi account ID.
+        if ($reportFilters['account_id'] !== '') {
+            $accountId = filter_var(
+                $reportFilters['account_id'],
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            );
+
+            if ($accountId === false) {
+                throw new InvalidArgumentException(
+                    'Rekening tidak valid.'
+                );
+            }
+
+            $activeAccountIds = array_map(
+                'strval',
+                array_column($reportAccounts, 'id')
+            );
+
+            if (!in_array((string) $accountId, $activeAccountIds, true)) {
+                throw new InvalidArgumentException(
+                    'Rekening tidak ditemukan atau tidak aktif.'
+                );
+            }
+
+            $reportFilters['account_id'] = (string) $accountId;
+        }
+
+        // Validasi format tanggal.
+        foreach (['date_from', 'date_to'] as $key) {
+            if ($reportFilters[$key] === '') {
+                continue;
+            }
+
+            $date = DateTimeImmutable::createFromFormat(
+                '!Y-m-d',
+                $reportFilters[$key]
+            );
+
+            if (
+                $date === false ||
+                $date->format('Y-m-d') !== $reportFilters[$key] ||
+                substr($reportFilters[$key], 0, 4) === '0000'
+            ) {
+                throw new InvalidArgumentException(
+                    'Format tanggal tidak valid.'
+                );
+            }
+        }
+
+        // Validasi rentang tanggal.
+        if (
+            $reportFilters['date_from'] !== '' &&
+            $reportFilters['date_to'] !== '' &&
+            $reportFilters['date_from'] > $reportFilters['date_to']
+        ) {
+            throw new InvalidArgumentException(
+                'Tanggal mulai tidak boleh melebihi tanggal akhir.'
+            );
+        }
+
+        // Whitelist status.
+        if (
+            $reportFilters['status'] !== '' &&
+            !in_array(
+                $reportFilters['status'],
+                $reportAllowedStatuses,
+                true
+            )
+        ) {
+            throw new InvalidArgumentException(
+                'Status rekonsiliasi tidak valid.'
+            );
+        }
+
+        // Mengambil laporan berdasarkan filter.
+        $reportRuns = $reportService->getReportRuns(
+            $reportFilters
+        );
+
+
+
+        // Export laporan berdasarkan filter aktif.
+        // Export hanya membaca data, sehingga tidak memerlukan CSRF.
+        $exportFormat = $_GET['export'] ?? '';
+
+        if ($exportFormat !== '') {
+            if (
+                !is_string($exportFormat) ||
+                !in_array($exportFormat, ['xlsx', 'pdf'], true)
+            ) {
+                throw new InvalidArgumentException(
+                    'Format export tidak valid.'
+                );
+            }
+
+            if ($exportFormat === 'xlsx') {
+                require_once __DIR__ .
+                    '/../app/services/ExcelReportExporter.php';
+
+                ExcelReportExporter::download(
+                    $reportService,
+                    $reportRuns,
+                    $reportFilters,
+                    (int) $user['id']
+                );
+
+                exit;
+            }
+
+            require_once __DIR__ .
+                '/../app/services/PdfReportExporter.php';
+
+            PdfReportExporter::download(
+                $reportService,
+                $reportRuns,
+                $reportFilters,
+                (string) $user['full_name'],
+                (int) $user['id']
+            );
+
+            exit;
+        }
+
+        // Detail hanya dimuat apabila run dipilih.
+        $requestedRun = $_GET['run_id'] ?? '';
+
+        if ($requestedRun !== '') {
+
+            if (!is_string($requestedRun)) {
+                throw new InvalidArgumentException(
+                    'ID rekonsiliasi tidak valid.'
+                );
+            }
+
+            $runId = filter_var(
+                $requestedRun,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            );
+
+            if ($runId === false) {
+                throw new InvalidArgumentException(
+                    'ID rekonsiliasi tidak valid.'
+                );
+            }
+
+            // Run harus termasuk dalam hasil filter.
+            foreach ($reportRuns as $run) {
+                if ((int) $run['id'] === $runId) {
+                    $reportSelectedRun = $run;
+                    break;
+                }
+            }
+
+            if ($reportSelectedRun === null) {
+                throw new InvalidArgumentException(
+                    'Laporan tidak ditemukan dalam hasil filter.'
+                );
+            }
+
+            $reportDetails =
+                $reportService->getReportDetails($runId);
+        }
+    } catch (InvalidArgumentException $e) {
+        http_response_code(400);
+        $reportError = $e->getMessage();
+    } catch (Throwable $e) {
+        http_response_code(500);
+
+        error_log(
+            'ReconBank Report Error: ' .
+                get_class($e)
+        );
+
+        $reportError =
+            'Data laporan gagal dimuat. Silakan coba kembali.';
+    }
+}
+
+// =========================================
+// SYSTEM AUDIT TRAIL
+// =========================================
+
+$systemAuditData = [];
+$systemAuditError = null;
+
+if ($activeView === 'system_audit') {
+
+    header('Cache-Control: private, no-store');
+
+    try {
+
+        $systemAuditData =
+            AuditLogService::getDashboardData($_GET);
+
+        $user = $systemAuditData['user'];
+
+        $role = $user['role_name'];
+        $fullName = $user['full_name'];
+
+        $canReview = in_array(
+            $role,
+            ['Administrator', 'Auditor'],
+            true
+        );
+    } catch (Throwable $e) {
+
+        http_response_code(500);
+
+        error_log(
+            '[ReconBank System Audit Debug] ' .
+                get_class($e) .
+                ' | Code: ' . $e->getCode() .
+                ' | Message: ' . $e->getMessage() .
+                ' | File: ' . $e->getFile() .
+                ' | Line: ' . $e->getLine()
+        );
+
+        $systemAuditError =
+            'Data audit sistem gagal dimuat. ' .
+            'Silakan coba kembali.';
+    }
+}
+
 
 $isOverview = $activeView === 'overview';
 ?>
@@ -270,6 +566,23 @@ $isOverview = $activeView === 'overview';
                     <span class="nav-label">Export Laporan</span>
                 </a>
 
+
+                <?php if ($canReview): ?>
+
+                    <a class="nav-item <?= $activeView === 'system_audit' ? 'active' : '' ?>"
+                        href="dashboard.php?view=system_audit"
+                        title="System Audit Trail">
+
+                        <span class="nav-icon">◉</span>
+
+                        <span class="nav-label">
+                            System Audit Trail
+                        </span>
+
+                    </a>
+
+                <?php endif; ?>
+
             </nav>
 
             <div class="sidebar-bottom">
@@ -329,9 +642,20 @@ $isOverview = $activeView === 'overview';
                         <span id="themeIcon">☾</span>
                     </button>
 
-                    <a href="logout.php" class="logout-button">
-                        Keluar
-                    </a>
+                    <form method="POST" action="logout.php">
+
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?= e($logoutToken) ?>">
+
+                        <button
+                            type="submit"
+                            class="logout-button">
+                            Keluar
+                        </button>
+
+                    </form>
 
                 </div>
 
@@ -499,6 +823,13 @@ $isOverview = $activeView === 'overview';
 
                     <?php require __DIR__ . '/../views/pages/transactions.php'; ?>
 
+
+                <?php elseif ($activeView === 'system_audit'): ?>
+
+                    <?php require __DIR__ .
+                        '/../views/pages/system_audit.php'; ?>
+
+
                 <?php elseif ($activeView === 'audit'): ?>
 
                     <?php require __DIR__ . '/../views/pages/manual_review.php'; ?>
@@ -506,6 +837,10 @@ $isOverview = $activeView === 'overview';
                 <?php elseif ($activeView === 'results'): ?>
 
                     <?php require __DIR__ . '/../views/pages/reconciliation_results.php'; ?>
+
+                <?php elseif ($activeView === 'reports'): ?>
+
+                    <?php require __DIR__ . '/../views/pages/reports.php'; ?>
 
                 <?php else: ?>
                     <div class="page-heading">
@@ -548,17 +883,40 @@ $isOverview = $activeView === 'overview';
                     <small>Hasil</small>
                 </a>
 
-                <a href="dashboard.php?view=audit"
-                    class="<?= $activeView === 'audit' ? 'active' : '' ?>">
-                    <span>◷</span>
-                    <small>Riwayat</small>
-                </a>
+
+                <?php if ($canReview): ?>
+
+                    <a class="nav-item <?= $activeView === 'audit' ? 'active' : '' ?>"
+                        href="dashboard.php?view=audit"
+                        title="Riwayat Pemeriksaan">
+
+                        <span class="nav-icon">◷</span>
+                        <span class="nav-label">Riwayat Pemeriksaan</span>
+
+                    </a>
+
+                <?php endif; ?>
+
 
                 <a href="dashboard.php?view=reports"
                     class="<?= $activeView === 'reports' ? 'active' : '' ?>">
                     <span>⇩</span>
                     <small>Export</small>
                 </a>
+
+
+                <?php if ($canReview): ?>
+
+                    <a href="dashboard.php?view=system_audit"
+                        class="<?= $activeView === 'system_audit' ? 'active' : '' ?>">
+
+                        <span>◉</span>
+                        <small>Audit</small>
+
+                    </a>
+
+                <?php endif; ?>
+
 
             </nav>
 

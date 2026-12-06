@@ -7,6 +7,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 require_once __DIR__ . '/../app/services/Authorization.php';
+require_once __DIR__ . '/../app/services/SessionService.php';
 
 if ($argc < 3) {
     exit("Gunakan: php test_authorization.php username role_yang_diizinkan\n");
@@ -33,6 +34,10 @@ if (!$user) {
 $_SESSION['user'] = [
     'id' => (int) $user['id']
 ];
+
+SessionService::markAuthenticated([
+    'id' => (int) $user['id']
+]);
 
 $authorizedUser = Authorization::requireRole([$allowedRole]);
 

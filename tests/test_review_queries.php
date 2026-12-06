@@ -7,6 +7,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 require_once __DIR__ . '/../app/services/ReviewService.php';
+require_once __DIR__ . '/../app/services/SessionService.php';
 
 if ($argc < 2) {
     exit("Gunakan: php test_review_queries.php username\n");
@@ -33,9 +34,9 @@ if (!$user) {
     exit("FAIL: Pengguna tidak ditemukan.\n");
 }
 
-$_SESSION['user'] = [
+SessionService::markAuthenticated([
     'id' => (int) $user['id']
-];
+]);
 
 try {
     echo "=== REVIEW SUMMARY ===\n";

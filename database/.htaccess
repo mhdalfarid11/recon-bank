@@ -1,0 +1,2 @@
+# Direktori database dan file SQL tidak boleh diakses melalui web.
+Require all denied

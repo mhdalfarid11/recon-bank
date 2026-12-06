@@ -4,39 +4,33 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/config/app.php';
 require_once __DIR__ . '/../app/services/AuthService.php';
+require_once __DIR__ . '/../app/services/CsrfService.php';
 
-session_set_cookie_params([
-    'httponly' => true,
-    'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
-    'samesite' => 'Lax',
-    'path' => '/',
-]);
+SessionService::start();
 
-session_start();
-
-if (isset($_SESSION['user'])) {
+// Validasi session yang sudah ada, termasuk idle dan absolute timeout.
+if (AuthService::currentUser() !== null) {
     header('Location: dashboard.php');
     exit;
 }
 
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+$csrfToken = CsrfService::token('login');
+$error = null;
 
-$csrfToken = $_SESSION['csrf_token'];
-$error = '';
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    $submittedToken = $_POST['csrf_token'] ?? null;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $submittedToken = $_POST['csrf_token'] ?? '';
+    if (!CsrfService::validate($submittedToken, 'login')) {
+        http_response_code(403);
 
-    if (
-        !is_string($submittedToken) ||
-        !hash_equals($csrfToken, $submittedToken)
-    ) {
         $error = 'Permintaan tidak valid. Silakan muat ulang halaman.';
     } else {
-        $username = trim($_POST['username'] ?? '');
+        $username = $_POST['username'] ?? '';
         $password = $_POST['password'] ?? '';
+
+        if (is_string($username)) {
+            $username = trim($username);
+        }
 
         if (
             !is_string($username) ||
@@ -48,15 +42,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             try {
                 if (AuthService::login($username, $password)) {
-                    unset($_SESSION['csrf_token']);
-
                     header('Location: dashboard.php');
                     exit;
                 }
 
                 $error = 'Username atau password tidak valid.';
             } catch (Throwable $e) {
-                error_log($e->getMessage());
+                error_log(
+                    'ReconBank login error: ' . get_class($e)
+                );
+
                 $error = 'Terjadi kesalahan sistem. Silakan coba kembali.';
             }
         }

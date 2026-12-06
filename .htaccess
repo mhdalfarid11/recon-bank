@@ -1,0 +1,17 @@
+# ReconBank root directory protection.
+Options -Indexes
+
+# Blokir akses langsung ke file konfigurasi dan dokumentasi internal.
+<FilesMatch "(^\.env|^\.env\.|^composer\.(json|lock)$|\.(sql|log|lock|md|ini|dist)$)">
+    Require all denied
+</FilesMatch>
+
+# Blokir akses ke metadata Git.
+<IfModule mod_alias.c>
+    RedirectMatch 404 (?i)/\.git(/.*)?$
+</IfModule>
+
+# Blokir file backup dan temporary.
+<FilesMatch "\.(bak|old|orig|save|swp|tmp)$">
+    Require all denied
+</FilesMatch>

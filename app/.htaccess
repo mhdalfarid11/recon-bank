@@ -1,0 +1,2 @@
+# Direktori aplikasi internal tidak boleh diakses melalui web.
+Require all denied

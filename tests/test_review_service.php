@@ -1,5 +1,10 @@
 <?php
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 ob_start();
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -7,6 +12,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 require_once __DIR__ . '/../app/services/ReviewService.php';
+require_once __DIR__ . '/../app/services/SessionService.php';
 
 if ($argc < 5) {
     exit("Gunakan: php test_review_service.php username match_id decision reason\n");
@@ -33,9 +39,9 @@ if (!$user) {
     exit("FAIL: Pengguna tidak ditemukan.\n");
 }
 
-$_SESSION['user'] = [
+SessionService::markAuthenticated([
     'id' => (int) $user['id']
-];
+]);
 
 try {
     $result = ReviewService::submitDecision(
@@ -50,6 +56,10 @@ try {
     echo "Reviewed By: " . $result['reviewed_by'] . "\n";
 } catch (Throwable $e) {
     echo "FAIL: " . $e->getMessage() . "\n";
+
+    ob_end_flush();
+    exit(1);
 }
 
 ob_end_flush();
+exit(0);

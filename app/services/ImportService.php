@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/AuditService.php';
 
 final class ImportService
 {
@@ -521,7 +522,17 @@ final class ImportService
         }
 
         $pdo = self::getConnection();
-        $pdo->beginTransaction();
+
+        $pdo->setAttribute(
+            PDO::ATTR_ERRMODE,
+            PDO::ERRMODE_EXCEPTION
+        );
+
+        if (!$pdo->beginTransaction()) {
+            throw new RuntimeException(
+                'Gagal memulai transaksi import.'
+            );
+        }
 
         try {
             $totalRows = (int) $preview['total_rows'];
@@ -636,6 +647,7 @@ final class ImportService
                 WHERE id = :batch_id
             ");
 
+
             $updateBatch->execute([
                 'success_rows' => $successRows,
                 'failed_rows' => $failedRows,
@@ -643,7 +655,55 @@ final class ImportService
                 'batch_id' => $batchId,
             ]);
 
-            $pdo->commit();
+            // =========================================
+            // TRANSACTION IMPORT AUDIT TRAIL
+            // =========================================
+
+            $auditActions = [
+                'INTERNAL' => 'IMPORT_INTERNAL',
+                'BANK' => 'IMPORT_BANK',
+            ];
+
+            if (!isset($auditActions[$sourceType])) {
+                throw new RuntimeException(
+                    'Jenis aktivitas audit import tidak valid.'
+                );
+            }
+
+            $auditAction = $auditActions[$sourceType];
+
+            $auditStatus = $status === 'PARTIAL'
+                ? 'PARTIAL'
+                : 'SUCCESS';
+
+            // Audit menggunakan koneksi PDO dan
+            // database transaction yang sama.
+            AuditService::log(
+                $pdo,
+                $userId,
+                $auditAction,
+                'IMPORT_BATCH',
+                $batchId,
+                [
+                    'module' => 'TRANSACTIONS',
+                    'status' => $auditStatus,
+                    'source_type' => $sourceType,
+                    'account_id' => $accountId,
+                    'batch_id' => $batchId,
+                    'total_rows' => $totalRows,
+                    'success_rows' => $successRows,
+                    'failed_rows' => $failedRows,
+                    'batch_status' => $status,
+                ]
+            );
+
+            // Commit hanya setelah audit berhasil.
+            if (!$pdo->commit()) {
+                throw new RuntimeException(
+                    'Gagal menyelesaikan transaksi import.'
+                );
+            }
+
 
             return [
                 'batch_id' => $batchId,

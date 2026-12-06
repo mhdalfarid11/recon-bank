@@ -1,6 +1,12 @@
 <?php
+require_once __DIR__ . '/../../app/services/CsrfService.php';
+
 $reviewFlash = $_SESSION['review_flash'] ?? null;
 unset($_SESSION['review_flash']);
+
+if (!isset($reviewToken) || !is_string($reviewToken)) {
+    $reviewToken = CsrfService::token('manual_review');
+}
 // Data disediakan oleh dashboard.php melalui ReviewService.
 $summary = $summary ?? [
     'pending' => 0,
@@ -209,7 +215,7 @@ function reviewEscape($value): string
                                             <input
                                                 type="hidden"
                                                 name="csrf_token"
-                                                value="<?= reviewEscape($_SESSION['csrf_token'] ?? ''); ?>">
+                                                value="<?= reviewEscape($reviewToken); ?>">
 
                                             <input
                                                 type="hidden"

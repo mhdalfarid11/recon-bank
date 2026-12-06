@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/AuditService.php';
 
 final class MatchingService
 {
@@ -338,6 +339,7 @@ final class MatchingService
     /**
      * Menjalankan proses rekonsiliasi Strict Matching.
      */
+
     public static function runReconciliation(
         int $accountId,
         int $userId,
@@ -345,6 +347,7 @@ final class MatchingService
         string $periodEnd,
         int $dateTolerance = 1
     ): array {
+
         self::validateInputs(
             $accountId,
             $userId,
@@ -355,17 +358,89 @@ final class MatchingService
 
         $pdo = self::getConnection();
 
-        try {
-            $pdo->beginTransaction();
+        $pdo->setAttribute(
+            PDO::ATTR_ERRMODE,
+            PDO::ERRMODE_EXCEPTION
+        );
 
-            // Pastikan rekening tersedia dan aktif.
+        // Method ini mengelola transaksi sendiri.
+        if ($pdo->inTransaction()) {
+            throw new RuntimeException(
+                'Koneksi sudah memiliki transaksi aktif.'
+            );
+        }
+
+        // Pastikan pengguna tersedia sebelum
+        // mencatat event RECONCILIATION_STARTED.
+        $userStmt = $pdo->prepare("
+        SELECT id
+        FROM users
+        WHERE id = :user_id
+        LIMIT 1
+    ");
+
+        $userStmt->execute([
+            'user_id' => $userId
+        ]);
+
+        if (!$userStmt->fetch()) {
+            throw new RuntimeException(
+                'Pengguna tidak ditemukan.'
+            );
+        }
+
+        // Correlation ID untuk satu percobaan rekonsiliasi.
+        $attemptId = bin2hex(random_bytes(16));
+
+        $auditContext = [
+            'module' => 'RECONCILIATION',
+            'attempt_id' => $attemptId,
+            'account_id' => $accountId,
+            'period_start' => $periodStart,
+            'period_end' => $periodEnd,
+            'date_tolerance' => $dateTolerance
+        ];
+
+        // =====================================
+        // AUDIT: RECONCILIATION STARTED
+        // =====================================
+
+        AuditService::log(
+            $pdo,
+            $userId,
+            'RECONCILIATION_STARTED',
+            'RECONCILIATION_RUN',
+            null,
+            array_merge(
+                $auditContext,
+                ['status' => 'STARTED']
+            )
+        );
+
+        $phase = 'TRANSACTION_START';
+        $commitAttempted = false;
+
+        try {
+
+            if (!$pdo->beginTransaction()) {
+                throw new RuntimeException(
+                    'Gagal memulai transaksi rekonsiliasi.'
+                );
+            }
+
+            // =====================================
+            // VALIDASI REKENING
+            // =====================================
+
+            $phase = 'ACCOUNT_VALIDATION';
+
             $accountStmt = $pdo->prepare("
-                SELECT id, currency_code
-                FROM accounts
-                WHERE id = :account_id
-                  AND status = 'ACTIVE'
-                FOR UPDATE
-            ");
+            SELECT id, currency_code
+            FROM accounts
+            WHERE id = :account_id
+              AND status = 'ACTIVE'
+            FOR UPDATE
+        ");
 
             $accountStmt->execute([
                 'account_id' => $accountId
@@ -379,25 +454,12 @@ final class MatchingService
                 );
             }
 
-            // Pastikan pengguna tersedia.
-            $userStmt = $pdo->prepare("
-                SELECT id
-                FROM users
-                WHERE id = :user_id
-                LIMIT 1
-            ");
+            // =====================================
+            // LOAD TRANSACTIONS
+            // =====================================
 
-            $userStmt->execute([
-                'user_id' => $userId
-            ]);
+            $phase = 'LOAD_TRANSACTIONS';
 
-            if (!$userStmt->fetch()) {
-                throw new RuntimeException(
-                    'Pengguna tidak ditemukan.'
-                );
-            }
-
-            // Ambil transaksi dari kedua sumber.
             $internalTransactions = self::getTransactions(
                 $pdo,
                 'internal_transactions',
@@ -414,28 +476,36 @@ final class MatchingService
                 $periodEnd
             );
 
-            // Buat catatan proses rekonsiliasi.
+            $totalInternal = count($internalTransactions);
+            $totalBank = count($bankStatements);
+
+            // =====================================
+            // CREATE RECONCILIATION RUN
+            // =====================================
+
+            $phase = 'CREATE_RUN';
+
             $runStmt = $pdo->prepare("
-                INSERT INTO reconciliation_runs (
-                    account_id,
-                    user_id,
-                    period_start,
-                    period_end,
-                    date_tolerance,
-                    status,
-                    total_internal,
-                    total_bank
-                ) VALUES (
-                    :account_id,
-                    :user_id,
-                    :period_start,
-                    :period_end,
-                    :date_tolerance,
-                    'PROCESSING',
-                    :total_internal,
-                    :total_bank
-                )
-            ");
+            INSERT INTO reconciliation_runs (
+                account_id,
+                user_id,
+                period_start,
+                period_end,
+                date_tolerance,
+                status,
+                total_internal,
+                total_bank
+            ) VALUES (
+                :account_id,
+                :user_id,
+                :period_start,
+                :period_end,
+                :date_tolerance,
+                'PROCESSING',
+                :total_internal,
+                :total_bank
+            )
+        ");
 
             $runStmt->execute([
                 'account_id' => $accountId,
@@ -443,21 +513,32 @@ final class MatchingService
                 'period_start' => $periodStart,
                 'period_end' => $periodEnd,
                 'date_tolerance' => $dateTolerance,
-                'total_internal' => count($internalTransactions),
-                'total_bank' => count($bankStatements)
+                'total_internal' => $totalInternal,
+                'total_bank' => $totalBank
             ]);
 
             $runId = (int) $pdo->lastInsertId();
 
-            // Jalankan pencocokan.
+            // =====================================
+            // STRICT MATCHING ENGINE
+            // =====================================
+
+            $phase = 'MATCHING';
+
             $result = self::findStrictMatches(
                 $internalTransactions,
                 $bankStatements,
                 $dateTolerance
             );
 
-            // Simpan transaksi yang berhasil dicocokkan.
+            // =====================================
+            // SAVE MATCHED RECORDS
+            // =====================================
+
+            $phase = 'SAVE_RESULTS';
+
             foreach ($result['matches'] as $match) {
+
                 self::saveMatchResult(
                     $pdo,
                     $runId,
@@ -467,8 +548,15 @@ final class MatchingService
                 );
             }
 
-            // Simpan transaksi internal yang belum cocok.
-            foreach ($result['unmatched_internal'] as $transaction) {
+            // =====================================
+            // SAVE UNMATCHED INTERNAL
+            // =====================================
+
+            foreach (
+                $result['unmatched_internal']
+                as $transaction
+            ) {
+
                 self::saveMatchResult(
                     $pdo,
                     $runId,
@@ -478,8 +566,15 @@ final class MatchingService
                 );
             }
 
-            // Simpan transaksi bank yang belum cocok.
-            foreach ($result['unmatched_bank'] as $statement) {
+            // =====================================
+            // SAVE UNMATCHED BANK
+            // =====================================
+
+            foreach (
+                $result['unmatched_bank']
+                as $statement
+            ) {
+
                 self::saveMatchResult(
                     $pdo,
                     $runId,
@@ -489,20 +584,94 @@ final class MatchingService
                 );
             }
 
-            // Tandai proses selesai.
+            // =====================================
+            // CALCULATE RESULT SUMMARY
+            // =====================================
+
+            $matchedCount = count(
+                $result['matches']
+            );
+
+            $unmatchedInternal = count(
+                $result['unmatched_internal']
+            );
+
+            $unmatchedBank = count(
+                $result['unmatched_bank']
+            );
+
+            $unmatchedCount =
+                $unmatchedInternal + $unmatchedBank;
+
+            $totalMatchRecords =
+                $matchedCount + $unmatchedCount;
+
+            // =====================================
+            // UPDATE RUN STATUS
+            // =====================================
+
+            $phase = 'UPDATE_RUN';
+
             $updateRun = $pdo->prepare("
-                UPDATE reconciliation_runs
-                SET status = 'COMPLETED',
-                    completed_at = CURRENT_TIMESTAMP
-                WHERE id = :run_id
-            ");
+            UPDATE reconciliation_runs
+            SET status = 'COMPLETED',
+                completed_at = CURRENT_TIMESTAMP
+            WHERE id = :run_id
+        ");
 
             $updateRun->execute([
                 'run_id' => $runId
             ]);
 
-            $pdo->commit();
+            // =====================================
+            // AUDIT: RECONCILIATION COMPLETED
+            // =====================================
 
+            $phase = 'AUDIT_WRITE';
+
+            AuditService::log(
+                $pdo,
+                $userId,
+                'RECONCILIATION_COMPLETED',
+                'RECONCILIATION_RUN',
+                $runId,
+                array_merge(
+                    $auditContext,
+                    [
+                        'status' => 'SUCCESS',
+                        'run_id' => $runId,
+                        'currency_code' =>
+                        $account['currency_code'],
+                        'total_internal' => $totalInternal,
+                        'total_bank' => $totalBank,
+                        'matched_count' => $matchedCount,
+                        'unmatched_internal' =>
+                        $unmatchedInternal,
+                        'unmatched_bank' =>
+                        $unmatchedBank,
+                        'unmatched_count' =>
+                        $unmatchedCount,
+                        'total_match_records' =>
+                        $totalMatchRecords,
+                        'run_status' => 'COMPLETED'
+                    ]
+                )
+            );
+
+            // =====================================
+            // COMMIT TRANSACTION
+            // =====================================
+
+            $phase = 'COMMIT';
+            $commitAttempted = true;
+
+            if (!$pdo->commit()) {
+                throw new RuntimeException(
+                    'Gagal menyelesaikan transaksi rekonsiliasi.'
+                );
+            }
+
+            // Pertahankan struktur return existing.
             return [
                 'success' => true,
                 'run_id' => $runId,
@@ -511,22 +680,91 @@ final class MatchingService
                 'period_start' => $periodStart,
                 'period_end' => $periodEnd,
                 'date_tolerance' => $dateTolerance,
-                'total_internal' => count($internalTransactions),
-                'total_bank' => count($bankStatements),
-                'matched' => count($result['matches']),
-                'unmatched_internal' => count(
-                    $result['unmatched_internal']
-                ),
-                'unmatched_bank' => count(
-                    $result['unmatched_bank']
-                ),
+                'total_internal' => $totalInternal,
+                'total_bank' => $totalBank,
+                'matched' => $matchedCount,
+                'unmatched_internal' => $unmatchedInternal,
+                'unmatched_bank' => $unmatchedBank,
                 'status' => 'COMPLETED'
             ];
         } catch (Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+
+            // =====================================
+            // ROLLBACK TRANSACTION
+            // =====================================
+
+            try {
+
+                $hadActiveTransaction = $pdo->inTransaction();
+
+                if ($hadActiveTransaction) {
+
+                    if (!$pdo->rollBack()) {
+                        throw new RuntimeException(
+                            'Rollback rekonsiliasi gagal.'
+                        );
+                    }
+                }
+            } catch (Throwable $rollbackError) {
+
+                error_log(
+                    'ReconBank Reconciliation Rollback Error: ' .
+                        $attemptId . ' | ' .
+                        get_class($rollbackError)
+                );
+
+                // Pertahankan exception asli.
+                throw $e;
             }
 
+            // Jika commit sudah dicoba tetapi transaksi
+            // tidak lagi aktif, hasil commit mungkin
+            // tidak dapat dipastikan.
+            if (
+                $commitAttempted &&
+                !$hadActiveTransaction
+            ) {
+
+                error_log(
+                    'ReconBank Reconciliation Commit Uncertain: ' .
+                        $attemptId
+                );
+
+                throw $e;
+            }
+
+            // =====================================
+            // AUDIT: RECONCILIATION FAILED
+            // =====================================
+
+            try {
+
+                AuditService::log(
+                    $pdo,
+                    $userId,
+                    'RECONCILIATION_FAILED',
+                    'RECONCILIATION_RUN',
+                    null,
+                    array_merge(
+                        $auditContext,
+                        [
+                            'status' => 'FAILED',
+                            'failure_phase' => $phase,
+                            'reason' =>
+                            'RECONCILIATION_EXECUTION_ERROR'
+                        ]
+                    )
+                );
+            } catch (Throwable $auditError) {
+
+                error_log(
+                    'ReconBank Reconciliation Failed Audit Error: ' .
+                        $attemptId . ' | ' .
+                        get_class($auditError)
+                );
+            }
+
+            // Jangan menyembunyikan exception asli.
             throw $e;
         }
     }

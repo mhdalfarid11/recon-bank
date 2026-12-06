@@ -3,34 +3,22 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../app/config/app.php';
-require_once __DIR__ . '/../app/services/Database.php';
-require_once __DIR__ . '/../app/services/AuthService.php';
 require_once __DIR__ . '/../app/services/Authorization.php';
 require_once __DIR__ . '/../app/services/ReviewService.php';
-
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
+require_once __DIR__ . '/../app/services/CsrfService.php';
 
 // Hanya menerima pengiriman formulir POST.
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    header('Allow: POST');
     http_response_code(405);
     exit('405 - Method Not Allowed.');
 }
 
 // Pastikan pengguna sudah login dan memiliki hak pemeriksaan.
-Authorization::requireRole(['Administrator', 'Auditor']);
+$user = Authorization::requireRole(['Administrator', 'Auditor']);
 
-// Validasi token CSRF.
-$sessionToken = $_SESSION['csrf_token'] ?? '';
-$submittedToken = $_POST['csrf_token'] ?? '';
-
-if (
-    !is_string($sessionToken) ||
-    $sessionToken === '' ||
-    !is_string($submittedToken) ||
-    !hash_equals($sessionToken, $submittedToken)
-) {
+// Validasi token CSRF terpusat.
+if (!CsrfService::validate($_POST['csrf_token'] ?? null, 'manual_review')) {
     $_SESSION['review_flash'] = [
         'type' => 'error',
         'message' => 'Permintaan tidak valid atau sesi formulir telah berakhir. Silakan coba kembali.'
@@ -43,14 +31,15 @@ if (
 // Ambil data formulir.
 $matchId = filter_var(
     $_POST['match_id'] ?? null,
-    FILTER_VALIDATE_INT
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 1]]
 );
 
 $decision = strtoupper(trim((string) ($_POST['decision'] ?? '')));
 $reason = trim((string) ($_POST['reason'] ?? ''));
 
 try {
-    if ($matchId === false || $matchId === null || $matchId < 1) {
+    if ($matchId === false || $matchId === null) {
         throw new InvalidArgumentException('ID pemeriksaan tidak valid.');
     }
 
@@ -62,11 +51,20 @@ try {
         throw new InvalidArgumentException('Alasan pemeriksaan wajib diisi.');
     }
 
+    if (mb_strlen($reason, 'UTF-8') > 2000) {
+        throw new InvalidArgumentException(
+            'Alasan pemeriksaan maksimal 2000 karakter.'
+        );
+    }
+
     ReviewService::submitDecision(
         (int) $matchId,
         $decision,
         $reason
     );
+
+    // Token pemeriksaan dirotasi setelah aksi sensitif berhasil.
+    CsrfService::rotate('manual_review');
 
     $_SESSION['review_flash'] = [
         'type' => 'success',
