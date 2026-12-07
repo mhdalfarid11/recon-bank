@@ -2,60 +2,7 @@
    RECONBANK - LOGIN DESIGN SYSTEM
 ========================================= */
 
-:root,
-[data-theme="light"] {
-    color-scheme: light;
-
-    --navy: #1E3A5F;
-    --navy-dark: #162B47;
-    --ink: #172B45;
-    --muted: #748196;
-
-    --canvas: #F6F7F9;
-    --surface: #FFFFFF;
-    --surface-soft: #FAFBFC;
-
-    --border: #E2E8F0;
-    --input-border: #DCE2E9;
-
-    --accent: #9A8055;
-    --accent-soft: #F0F2F5;
-
-    --footer-text: #8994A3;
-    --button-text: #FFFFFF;
-
-    --error-bg: #FEF2F2;
-    --error-text: #B91C1C;
-
-    --focus-ring: rgba(30, 58, 95, 0.15);
-}
-
-[data-theme="dark"] {
-    color-scheme: dark;
-
-    --navy: #D6C29A;
-    --navy-dark: #F1F5F9;
-    --ink: #E2E8F0;
-    --muted: #AAB7C8;
-
-    --canvas: #111827;
-    --surface: #172235;
-    --surface-soft: #263449;
-
-    --border: #334155;
-    --input-border: #475569;
-
-    --accent: #D6C29A;
-    --accent-soft: #1E293B;
-
-    --footer-text: #94A3B8;
-    --button-text: #172B45;
-
-    --error-bg: #3B2028;
-    --error-text: #FCA5A5;
-
-    --focus-ring: rgba(214, 194, 154, 0.2);
-}
+/* Tokens live in assets/css/tokens.css */
 
 /* =========================================
    GLOBAL
@@ -70,7 +17,7 @@
 body,
 input,
 button {
-    font-family: "Segoe UI", Inter, Roboto, Arial, sans-serif;
+    font-family: var(--font-ui);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 }
@@ -157,7 +104,7 @@ body {
 
 .section-label {
     display: block;
-    color: var(--accent);
+    color: var(--accent-ink);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 2px;
@@ -396,7 +343,7 @@ body {
 }
 
 .notice-icon {
-    color: var(--accent);
+    color: var(--accent-ink);
     font-size: 10px;
     margin-top: 3px;
 }

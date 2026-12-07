@@ -1,0 +1,245 @@
+/* =========================================
+   RECONBANK - SHARED DESIGN TOKENS
+   Financial operations console
+   Light / dark, single source of truth
+========================================= */
+
+:root,
+[data-theme="light"] {
+    color-scheme: light;
+
+    /* Surfaces */
+    --canvas: #F6F7F9;
+    --surface: #FFFFFF;
+    --surface-soft: #FAFBFC;
+    --surface-raised: #FFFFFF;
+    --row-hover: #F4F6F9;
+    --table-head: #F4F6F9;
+
+    /* Ink */
+    --navy: #1E3A5F;
+    --navy-hover: #162B47;
+    --navy-dark: #162B47;
+    --ink: #172B45;
+    --muted: #5C6A7E;
+    --faint: #7C8899;
+
+    /* Brand brass: accent for fills/borders, accent-ink for small text */
+    --accent: #9A8055;
+    --accent-ink: #7A6140;
+    --accent-soft: #F0F2F5;
+
+    /* Lines */
+    --border: #E2E8F0;
+    --border-strong: #CBD5E1;
+    --input-border: #DCE2E9;
+
+    /* Semantic */
+    --success: #15803D;
+    --success-bg: #F0FDF4;
+    --warning: #B45309;
+    --warning-bg: #FFFBEB;
+    --danger: #B91C1C;
+    --danger-bg: #FEF2F2;
+
+    --status-success-bg: #DCFCE7;
+    --status-success-ink: #166534;
+    --status-warning-bg: #FEF3C7;
+    --status-warning-ink: #92400E;
+    --status-danger-bg: #FEE2E2;
+    --status-danger-ink: #991B1B;
+    --status-pending-bg: #FFF7ED;
+    --status-pending-ink: #C2410C;
+    --status-neutral-bg: #EEF1F5;
+    --status-neutral-ink: #475569;
+
+    /* Fills */
+    --on-navy: #FFFFFF;
+    --excel: #16803C;
+    --excel-hover: #11632F;
+    --pdf: #B91C1C;
+    --pdf-hover: #991B1B;
+
+    /* Focus, elevation, radius */
+    --focus-ring: rgba(30, 58, 95, 0.18);
+    --shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+
+    --radius-control: 2px;
+    --radius-surface: 4px;
+    --radius-badge: 2px;
+
+    /* Type */
+    --font-ui: "Segoe UI", Inter, Roboto, Arial, sans-serif;
+    --font-mono: "Cascadia Mono", "Segoe UI Mono", Consolas, ui-monospace, monospace;
+
+    /* Legacy aliases: keep older module selectors on one palette */
+    --text-primary: var(--ink);
+    --text-secondary: var(--muted);
+    --border-color: var(--border);
+    --surface-secondary: var(--surface-soft);
+    --primary: var(--navy);
+    --footer-text: var(--muted);
+    --button-text: var(--on-navy);
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    --canvas: #111827;
+    --surface: #172235;
+    --surface-soft: #263449;
+    --surface-raised: #1D2B40;
+    --row-hover: #1F2E44;
+    --table-head: #1B2A3F;
+
+    --navy: #D6C29A;
+    --navy-hover: #E9D8B5;
+    --navy-dark: #F1F5F9;
+    --ink: #E2E8F0;
+    --muted: #AAB7C8;
+    --faint: #93A2B5;
+
+    --accent: #D6C29A;
+    --accent-ink: #D6C29A;
+    --accent-soft: #1E293B;
+
+    --border: #334155;
+    --border-strong: #475569;
+    --input-border: #475569;
+
+    --success: #86EFAC;
+    --success-bg: #163526;
+    --warning: #FCD34D;
+    --warning-bg: #3B301A;
+    --danger: #FCA5A5;
+    --danger-bg: #3B2028;
+
+    --status-success-bg: #163526;
+    --status-success-ink: #86EFAC;
+    --status-warning-bg: #3B301A;
+    --status-warning-ink: #FCD34D;
+    --status-danger-bg: #3B2028;
+    --status-danger-ink: #FCA5A5;
+    --status-pending-bg: #3B2A18;
+    --status-pending-ink: #FDBA74;
+    --status-neutral-bg: #263449;
+    --status-neutral-ink: #C6D2E1;
+
+    --on-navy: #172B45;
+    --excel: #16803C;
+    --excel-hover: #11632F;
+    --pdf: #C2410C;
+    --pdf-hover: #9A3412;
+
+    --focus-ring: rgba(214, 194, 154, 0.24);
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+/* =========================================
+   BASE + ACCESSIBILITY
+========================================= */
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-variant-numeric: tabular-nums;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+summary,
+[tabindex] {
+    outline-offset: 2px;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 2px;
+}
+
+input:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible) {
+    outline: none;
+}
+
+::selection {
+    background: var(--navy);
+    color: var(--on-navy);
+}
+
+/* Icon primitive */
+.icon {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    display: inline-block;
+    vertical-align: -0.15em;
+}
+
+.icon-sm {
+    width: 15px;
+    height: 15px;
+}
+
+.icon-lg {
+    width: 22px;
+    height: 22px;
+}
+
+/* Theme icon swap */
+.icon-slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.theme-icon-sun {
+    display: none;
+}
+
+[data-theme="dark"] .theme-icon-moon {
+    display: none;
+}
+
+[data-theme="dark"] .theme-icon-sun {
+    display: inline-flex;
+}
+
+/* Skip link */
+.skip-link {
+    position: absolute;
+    left: 12px;
+    top: -48px;
+    z-index: 100;
+    padding: 10px 14px;
+    background: var(--navy);
+    color: var(--on-navy);
+    font-size: 12px;
+    font-weight: 600;
+    transition: top 120ms ease;
+}
+
+.skip-link:focus {
+    top: 12px;
+}

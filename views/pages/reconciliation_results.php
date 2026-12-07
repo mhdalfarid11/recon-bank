@@ -109,7 +109,7 @@ foreach ($resultRuns as $run) {
         <div class="rb-results-summary">
 
             <div class="rb-results-card">
-                <div class="rb-results-card-icon">↻</div>
+                <div class="rb-results-card-icon"><?= rb_icon('refresh', 'icon icon-lg') ?></div>
                 <div>
                     <span>Total Proses</span>
                     <strong><?= number_format($totalRuns); ?></strong>
@@ -118,7 +118,7 @@ foreach ($resultRuns as $run) {
             </div>
 
             <div class="rb-results-card">
-                <div class="rb-results-card-icon">✓</div>
+                <div class="rb-results-card-icon tone-success"><?= rb_icon('check-circle', 'icon icon-lg') ?></div>
                 <div>
                     <span>Transaksi Cocok</span>
                     <strong><?= number_format($totalMatched); ?></strong>
@@ -127,7 +127,7 @@ foreach ($resultRuns as $run) {
             </div>
 
             <div class="rb-results-card">
-                <div class="rb-results-card-icon">!</div>
+                <div class="rb-results-card-icon tone-warning"><?= rb_icon('alert-triangle', 'icon icon-lg') ?></div>
                 <div>
                     <span>Belum Cocok</span>
                     <strong><?= number_format($totalUnmatched); ?></strong>
@@ -136,7 +136,7 @@ foreach ($resultRuns as $run) {
             </div>
 
             <div class="rb-results-card">
-                <div class="rb-results-card-icon">▤</div>
+                <div class="rb-results-card-icon"><?= rb_icon('file-text', 'icon icon-lg') ?></div>
                 <div>
                     <span>Transaksi Internal</span>
                     <strong><?= number_format($totalInternal); ?></strong>
@@ -163,7 +163,7 @@ foreach ($resultRuns as $run) {
             <?php if (empty($resultRuns)): ?>
 
                 <div class="rb-results-empty">
-                    <div class="rb-results-empty-icon">▤</div>
+                    <div class="rb-results-empty-icon"><?= rb_icon('file-text', 'icon icon-lg') ?></div>
                     <h4>Belum Ada Hasil Rekonsiliasi</h4>
                     <p>
                         Jalankan proses rekonsiliasi terlebih dahulu

@@ -18,6 +18,8 @@ require_once __DIR__ .
     '/../app/services/SessionService.php';
 require_once __DIR__ .
     '/../app/services/CsrfService.php';
+require_once __DIR__ .
+    '/../views/components/icons.php';
 
 SessionService::start();
 
@@ -499,10 +501,24 @@ $isOverview = $activeView === 'overview';
 
     <title><?= e($views[$activeView]) ?> | ReconBank</title>
 
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem("reconbank-theme");
+                if (saved === "dark" || saved === "light") {
+                    document.documentElement.setAttribute("data-theme", saved);
+                }
+            } catch (error) { }
+        })();
+    </script>
+
+    <link rel="stylesheet" href="assets/css/tokens.css">
     <link rel="stylesheet" href="assets/css/dashboard.css">
 </head>
 
 <body>
+
+    <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
 
     <div class="app-shell" id="appShell">
 
@@ -526,43 +542,49 @@ $isOverview = $activeView === 'overview';
 
                 <a class="nav-item <?= $activeView === 'overview' ? 'active' : '' ?>"
                     href="dashboard.php?view=overview"
-                    title="Ringkasan">
-                    <span class="nav-icon">▦</span>
+                    title="Ringkasan"
+                    <?= $activeView === 'overview' ? 'aria-current="page"' : '' ?>>
+                    <span class="nav-icon"><?= rb_icon('grid') ?></span>
                     <span class="nav-label">Ringkasan</span>
                 </a>
 
                 <a class="nav-item <?= $activeView === 'transactions' ? 'active' : '' ?>"
                     href="dashboard.php?view=transactions"
-                    title="Transaksi & Import">
-                    <span class="nav-icon">⇄</span>
-                    <span class="nav-label">Transaksi & Import</span>
+                    title="Transaksi & Import"
+                    <?= $activeView === 'transactions' ? 'aria-current="page"' : '' ?>>
+                    <span class="nav-icon"><?= rb_icon('swap') ?></span>
+                    <span class="nav-label">Transaksi &amp; Import</span>
                 </a>
 
                 <a class="nav-item <?= $activeView === 'rules' ? 'active' : '' ?>"
                     href="dashboard.php?view=rules"
-                    title="Aturan Pencocokan">
-                    <span class="nav-icon">≡</span>
+                    title="Aturan Pencocokan"
+                    <?= $activeView === 'rules' ? 'aria-current="page"' : '' ?>>
+                    <span class="nav-icon"><?= rb_icon('sliders') ?></span>
                     <span class="nav-label">Aturan Pencocokan</span>
                 </a>
 
                 <a class="nav-item <?= $activeView === 'results' ? 'active' : '' ?>"
                     href="dashboard.php?view=results"
-                    title="Hasil Rekonsiliasi">
-                    <span class="nav-icon">⇄</span>
+                    title="Hasil Rekonsiliasi"
+                    <?= $activeView === 'results' ? 'aria-current="page"' : '' ?>>
+                    <span class="nav-icon"><?= rb_icon('compare') ?></span>
                     <span class="nav-label">Hasil Rekonsiliasi</span>
                 </a>
 
                 <a class="nav-item <?= $activeView === 'audit' ? 'active' : '' ?>"
                     href="dashboard.php?view=audit"
-                    title="Riwayat Pemeriksaan">
-                    <span class="nav-icon">◷</span>
+                    title="Riwayat Pemeriksaan"
+                    <?= $activeView === 'audit' ? 'aria-current="page"' : '' ?>>
+                    <span class="nav-icon"><?= rb_icon('clock') ?></span>
                     <span class="nav-label">Riwayat Pemeriksaan</span>
                 </a>
 
                 <a class="nav-item <?= $activeView === 'reports' ? 'active' : '' ?>"
                     href="dashboard.php?view=reports"
-                    title="Export Laporan">
-                    <span class="nav-icon">⇩</span>
+                    title="Export Laporan"
+                    <?= $activeView === 'reports' ? 'aria-current="page"' : '' ?>>
+                    <span class="nav-icon"><?= rb_icon('download') ?></span>
                     <span class="nav-label">Export Laporan</span>
                 </a>
 
@@ -571,9 +593,10 @@ $isOverview = $activeView === 'overview';
 
                     <a class="nav-item <?= $activeView === 'system_audit' ? 'active' : '' ?>"
                         href="dashboard.php?view=system_audit"
-                        title="System Audit Trail">
+                        title="System Audit Trail"
+                        <?= $activeView === 'system_audit' ? 'aria-current="page"' : '' ?>>
 
-                        <span class="nav-icon">◉</span>
+                        <span class="nav-icon"><?= rb_icon('shield-check') ?></span>
 
                         <span class="nav-label">
                             System Audit Trail
@@ -612,8 +635,10 @@ $isOverview = $activeView === 'overview';
                         type="button"
                         class="sidebar-toggle"
                         id="sidebarToggle"
-                        aria-label="Ciutkan atau buka sidebar">
-                        ☰
+                        aria-label="Ciutkan atau buka sidebar"
+                        aria-controls="sidebar"
+                        aria-expanded="true">
+                        <?= rb_icon('menu', 'icon icon-lg') ?>
                     </button>
 
                     <div class="breadcrumb">
@@ -630,7 +655,7 @@ $isOverview = $activeView === 'overview';
                     </span>
 
                     <span class="session-indicator">
-                        <span class="status-dot"></span>
+                        <span class="status-dot" aria-hidden="true"></span>
                         Session Active
                     </span>
 
@@ -639,7 +664,10 @@ $isOverview = $activeView === 'overview';
                         class="theme-toggle"
                         id="themeToggle"
                         aria-label="Ganti tema">
-                        <span id="themeIcon">☾</span>
+                        <span id="themeIcon" class="icon-slot">
+                            <span class="theme-icon theme-icon-moon"><?= rb_icon('moon') ?></span>
+                            <span class="theme-icon theme-icon-sun"><?= rb_icon('sun') ?></span>
+                        </span>
                     </button>
 
                     <form method="POST" action="logout.php">
@@ -663,9 +691,54 @@ $isOverview = $activeView === 'overview';
 
 
             <!-- CONTENT -->
-            <main class="content-area">
+            <main class="content-area" id="main-content" tabindex="-1">
 
                 <?php if ($isOverview): ?>
+
+                    <?php
+                    $overviewTotal = max(0, (int) $dashboard['total_transactions']);
+                    $overviewMatched = max(0, (int) $dashboard['matched']);
+                    $overviewPending = max(0, (int) $dashboard['pending_review']);
+                    $overviewDiscrepancy = max(0, (int) $dashboard['discrepancy']);
+                    $overviewUnmatched = max(0, (int) $dashboard['unmatched']);
+                    $overviewBase = max(1, $overviewTotal);
+
+                    $overviewMatchRate = $overviewTotal > 0
+                        ? (int) round(($overviewMatched / $overviewTotal) * 100)
+                        : 0;
+
+                    $segMatched = round(($overviewMatched / $overviewBase) * 100, 2);
+                    $segPending = round(($overviewPending / $overviewBase) * 100, 2);
+                    $segDiscrepancy = round(($overviewDiscrepancy / $overviewBase) * 100, 2);
+                    $segUnmatched = round(($overviewUnmatched / $overviewBase) * 100, 2);
+
+                    $runStatus = (string) ($dashboard['run_status'] ?? '');
+                    $runStatusKey = strtolower($runStatus);
+                    $runTone = 'neutral';
+
+                    if ($runStatusKey !== '') {
+                        if (
+                            strpos($runStatusKey, 'complete') !== false ||
+                            strpos($runStatusKey, 'selesai') !== false ||
+                            strpos($runStatusKey, 'success') !== false
+                        ) {
+                            $runTone = 'success';
+                        } elseif (
+                            strpos($runStatusKey, 'fail') !== false ||
+                            strpos($runStatusKey, 'gagal') !== false ||
+                            strpos($runStatusKey, 'error') !== false
+                        ) {
+                            $runTone = 'danger';
+                        } elseif (
+                            strpos($runStatusKey, 'process') !== false ||
+                            strpos($runStatusKey, 'proses') !== false ||
+                            strpos($runStatusKey, 'pending') !== false ||
+                            strpos($runStatusKey, 'running') !== false
+                        ) {
+                            $runTone = 'warning';
+                        }
+                    }
+                    ?>
 
                     <div class="page-heading">
                         <div>
@@ -677,7 +750,8 @@ $isOverview = $activeView === 'overview';
                         </div>
 
                         <a href="dashboard.php?view=transactions" class="primary-button">
-                            + Kelola Transaksi
+                            <?= rb_icon('swap', 'icon icon-sm') ?>
+                            Kelola Transaksi
                         </a>
                     </div>
 
@@ -690,132 +764,175 @@ $isOverview = $activeView === 'overview';
                     </div>
 
 
-                    <!-- SUMMARY CARDS -->
-                    <section class="summary-grid">
+                    <!-- RECONCILIATION STATUS -->
+                    <section class="overview-grid" aria-label="Status rekonsiliasi">
 
-                        <article class="summary-card">
-                            <div class="summary-card-top">
-                                <span>Total Transaksi</span>
-                                <span class="summary-icon">▤</span>
+                        <article class="panel recon-panel">
+                            <div class="panel-heading recon-heading">
+                                <div>
+                                    <span class="eyebrow">LEDGER STATUS</span>
+                                    <h2>Rasio Pencocokan</h2>
+                                    <p>
+                                        Proporsi transaksi berdasarkan status rekonsiliasi.
+                                    </p>
+                                </div>
+
+                                <?php if ($dashboard['run_id'] !== null): ?>
+                                    <span class="status-badge tone-<?= $runTone ?>">
+                                        <?= e($runStatus) ?>
+                                    </span>
+                                <?php endif; ?>
                             </div>
-                            <strong><?= number_format($dashboard['total_transactions']) ?></strong>
-                            <small>Internal dan bank statement</small>
+
+                            <div class="recon-figure">
+                                <strong><?= $overviewMatchRate ?>%</strong>
+                                <span>
+                                    <b><?= number_format($overviewMatched) ?></b>
+                                    dari <?= number_format($overviewTotal) ?>
+                                    transaksi telah dicocokkan
+                                </span>
+                            </div>
+
+                            <div class="recon-bar" aria-hidden="true">
+                                <span class="seg seg-matched" style="width: <?= $segMatched ?>%"></span>
+                                <span class="seg seg-pending" style="width: <?= $segPending ?>%"></span>
+                                <span class="seg seg-discrepancy" style="width: <?= $segDiscrepancy ?>%"></span>
+                                <span class="seg seg-unmatched" style="width: <?= $segUnmatched ?>%"></span>
+                            </div>
+
+                            <ul class="recon-legend">
+                                <li>
+                                    <span class="legend-dot dot-matched" aria-hidden="true"></span>
+                                    <span>Matched</span>
+                                    <strong><?= number_format($overviewMatched) ?></strong>
+                                </li>
+                                <li>
+                                    <span class="legend-dot dot-pending" aria-hidden="true"></span>
+                                    <span>Pending Review</span>
+                                    <strong><?= number_format($overviewPending) ?></strong>
+                                </li>
+                                <li>
+                                    <span class="legend-dot dot-discrepancy" aria-hidden="true"></span>
+                                    <span>Discrepancy</span>
+                                    <strong><?= number_format($overviewDiscrepancy) ?></strong>
+                                </li>
+                                <li>
+                                    <span class="legend-dot dot-unmatched" aria-hidden="true"></span>
+                                    <span>Unmatched</span>
+                                    <strong><?= number_format($overviewUnmatched) ?></strong>
+                                </li>
+                            </ul>
                         </article>
 
-                        <article class="summary-card">
-                            <div class="summary-card-top">
-                                <span>Matched</span>
-                                <span class="summary-icon success">✓</span>
-                            </div>
-                            <strong><?= number_format($dashboard['matched']) ?></strong>
-                            <small>Transaksi berhasil dicocokkan</small>
-                        </article>
 
-                        <article class="summary-card">
-                            <div class="summary-card-top">
-                                <span>Pending Review</span>
-                                <span class="summary-icon warning">!</span>
-                            </div>
-                            <strong><?= number_format($dashboard['pending_review']) ?></strong>
-                            <small>Menunggu pemeriksaan manual</small>
-                        </article>
-
-                        <article class="summary-card">
-                            <div class="summary-card-top">
-                                <span>Discrepancy</span>
-                                <span class="summary-icon danger">×</span>
-                            </div>
-                            <strong><?= number_format($dashboard['discrepancy']) ?></strong>
-                            <small>Ditemukan perbedaan transaksi</small>
-                        </article>
-
-                        <article class="summary-card">
-                            <div class="summary-card-top">
-                                <span>Unmatched</span>
-                                <span class="summary-icon danger">×</span>
-                            </div>
-                            <strong><?= number_format($dashboard['unmatched']) ?></strong>
-                            <small>Belum memiliki pasangan transaksi</small>
-                        </article>
-
-                    </section>
-
-
-
-                    <!-- LOWER CONTENT -->
-                    <section class="dashboard-grid">
-
-
-                        <article class="panel">
+                        <article class="panel recon-meta">
                             <div class="panel-heading">
                                 <div>
-                                    <h2>Proses Rekonsiliasi Terbaru</h2>
-                                    <p>Informasi proses terakhir dari database</p>
+                                    <h2>Proses Terbaru</h2>
+                                    <p>Informasi proses rekonsiliasi terakhir</p>
                                 </div>
                             </div>
 
                             <?php if ($dashboard['run_id'] !== null): ?>
 
-                                <div class="system-info">
-                                    <span>ID Rekonsiliasi</span>
-                                    <strong>
-                                        #<?= e((string) $dashboard['run_id']) ?>
-                                    </strong>
-                                </div>
+                                <dl class="meta-list">
+                                    <div>
+                                        <dt>ID Rekonsiliasi</dt>
+                                        <dd class="mono">
+                                            #<?= e((string) $dashboard['run_id']) ?>
+                                        </dd>
+                                    </div>
 
-                                <div class="system-info">
-                                    <span>Status Proses</span>
-                                    <strong>
-                                        <?= e((string) $dashboard['run_status']) ?>
-                                    </strong>
-                                </div>
+                                    <div>
+                                        <dt>Periode</dt>
+                                        <dd>
+                                            <?= e((string) $dashboard['period_start']) ?>
+                                            <span class="meta-sep">s.d.</span>
+                                            <?= e((string) $dashboard['period_end']) ?>
+                                        </dd>
+                                    </div>
 
-                                <div class="system-info">
-                                    <span>Periode Mulai</span>
-                                    <strong>
-                                        <?= e((string) $dashboard['period_start']) ?>
-                                    </strong>
-                                </div>
+                                    <div>
+                                        <dt>Transaksi Internal</dt>
+                                        <dd><?= number_format($dashboard['total_internal']) ?></dd>
+                                    </div>
 
-                                <div class="system-info">
-                                    <span>Periode Selesai</span>
-                                    <strong>
-                                        <?= e((string) $dashboard['period_end']) ?>
-                                    </strong>
-                                </div>
+                                    <div>
+                                        <dt>Mutasi Bank</dt>
+                                        <dd><?= number_format($dashboard['total_bank']) ?></dd>
+                                    </div>
 
-                                <div class="system-info">
-                                    <span>Transaksi Internal</span>
-                                    <strong>
-                                        <?= number_format($dashboard['total_internal']) ?>
-                                    </strong>
-                                </div>
-
-                                <div class="system-info">
-                                    <span>Mutasi Bank</span>
-                                    <strong>
-                                        <?= number_format($dashboard['total_bank']) ?>
-                                    </strong>
-                                </div>
-
-                                <div class="system-info">
-                                    <span>Waktu Eksekusi</span>
-                                    <strong>
-                                        <?= e((string) $dashboard['executed_at']) ?>
-                                    </strong>
-                                </div>
+                                    <div>
+                                        <dt>Waktu Eksekusi</dt>
+                                        <dd class="mono">
+                                            <?= e((string) $dashboard['executed_at']) ?>
+                                        </dd>
+                                    </div>
+                                </dl>
 
                             <?php else: ?>
 
-                                <p>
-                                    Belum terdapat proses rekonsiliasi.
-                                    Silakan lakukan proses rekonsiliasi pertama.
-                                </p>
+                                <div class="panel-empty">
+                                    <?= rb_icon('clock', 'icon icon-lg') ?>
+                                    <p>
+                                        Belum terdapat proses rekonsiliasi.
+                                        Silakan lakukan proses rekonsiliasi pertama.
+                                    </p>
+                                </div>
 
                             <?php endif; ?>
                         </article>
 
+                    </section>
 
+
+                    <!-- LEDGER STRIP -->
+                    <section class="ledger-strip" aria-label="Ringkasan transaksi">
+
+                        <div class="ledger-cell">
+                            <span class="ledger-label">
+                                <?= rb_icon('layers', 'icon icon-sm') ?>
+                                Total Transaksi
+                            </span>
+                            <strong><?= number_format($overviewTotal) ?></strong>
+                            <small>Internal dan bank statement</small>
+                        </div>
+
+                        <div class="ledger-cell tone-success">
+                            <span class="ledger-label">
+                                <?= rb_icon('check-circle', 'icon icon-sm') ?>
+                                Matched
+                            </span>
+                            <strong><?= number_format($overviewMatched) ?></strong>
+                            <small>Berhasil dicocokkan</small>
+                        </div>
+
+                        <div class="ledger-cell tone-warning">
+                            <span class="ledger-label">
+                                <?= rb_icon('alert-triangle', 'icon icon-sm') ?>
+                                Pending Review
+                            </span>
+                            <strong><?= number_format($overviewPending) ?></strong>
+                            <small>Menunggu pemeriksaan</small>
+                        </div>
+
+                        <div class="ledger-cell tone-danger">
+                            <span class="ledger-label">
+                                <?= rb_icon('x-circle', 'icon icon-sm') ?>
+                                Discrepancy
+                            </span>
+                            <strong><?= number_format($overviewDiscrepancy) ?></strong>
+                            <small>Perbedaan transaksi</small>
+                        </div>
+
+                        <div class="ledger-cell tone-danger">
+                            <span class="ledger-label">
+                                <?= rb_icon('unlink', 'icon icon-sm') ?>
+                                Unmatched
+                            </span>
+                            <strong><?= number_format($overviewUnmatched) ?></strong>
+                            <small>Belum memiliki pasangan</small>
+                        </div>
 
                     </section>
 
@@ -852,7 +969,7 @@ $isOverview = $activeView === 'overview';
                     </div>
 
                     <section class="panel coming-soon">
-                        <span class="coming-soon-icon">⌁</span>
+                        <span class="coming-soon-icon"><?= rb_icon('compass', 'icon icon-lg') ?></span>
                         <h2>Modul sedang disiapkan</h2>
                         <p>
                             Struktur navigasi sudah tersedia.
@@ -872,51 +989,47 @@ $isOverview = $activeView === 'overview';
             <nav class="bottom-nav" aria-label="Navigasi cepat">
 
                 <a href="dashboard.php?view=overview"
-                    class="<?= $activeView === 'overview' ? 'active' : '' ?>">
-                    <span>▦</span>
+                    class="bottom-nav-item <?= $activeView === 'overview' ? 'active' : '' ?>"
+                    <?= $activeView === 'overview' ? 'aria-current="page"' : '' ?>>
+                    <?= rb_icon('grid') ?>
                     <small>Ringkasan</small>
                 </a>
 
                 <a href="dashboard.php?view=results"
-                    class="<?= $activeView === 'results' ? 'active' : '' ?>">
-                    <span>⇄</span>
+                    class="bottom-nav-item <?= $activeView === 'results' ? 'active' : '' ?>"
+                    <?= $activeView === 'results' ? 'aria-current="page"' : '' ?>>
+                    <?= rb_icon('compare') ?>
                     <small>Hasil</small>
                 </a>
 
-
                 <?php if ($canReview): ?>
 
-                    <a class="nav-item <?= $activeView === 'audit' ? 'active' : '' ?>"
-                        href="dashboard.php?view=audit"
-                        title="Riwayat Pemeriksaan">
-
-                        <span class="nav-icon">◷</span>
-                        <span class="nav-label">Riwayat Pemeriksaan</span>
-
+                    <a href="dashboard.php?view=audit"
+                        class="bottom-nav-item <?= $activeView === 'audit' ? 'active' : '' ?>"
+                        <?= $activeView === 'audit' ? 'aria-current="page"' : '' ?>>
+                        <?= rb_icon('clock') ?>
+                        <small>Review</small>
                     </a>
 
                 <?php endif; ?>
 
-
                 <a href="dashboard.php?view=reports"
-                    class="<?= $activeView === 'reports' ? 'active' : '' ?>">
-                    <span>⇩</span>
+                    class="bottom-nav-item <?= $activeView === 'reports' ? 'active' : '' ?>"
+                    <?= $activeView === 'reports' ? 'aria-current="page"' : '' ?>>
+                    <?= rb_icon('download') ?>
                     <small>Export</small>
                 </a>
-
 
                 <?php if ($canReview): ?>
 
                     <a href="dashboard.php?view=system_audit"
-                        class="<?= $activeView === 'system_audit' ? 'active' : '' ?>">
-
-                        <span>◉</span>
+                        class="bottom-nav-item <?= $activeView === 'system_audit' ? 'active' : '' ?>"
+                        <?= $activeView === 'system_audit' ? 'aria-current="page"' : '' ?>>
+                        <?= rb_icon('shield-check') ?>
                         <small>Audit</small>
-
                     </a>
 
                 <?php endif; ?>
-
 
             </nav>
 
