@@ -26,10 +26,9 @@ document.addEventListener("DOMContentLoaded", function () {
     // =================================
 
     const themeToggle = document.getElementById("themeToggle");
-    const themeIcon = document.getElementById("themeIcon");
     const themeLabel = document.getElementById("themeLabel");
 
-    if (!themeToggle || !themeIcon || !themeLabel) {
+    if (!themeToggle || !themeLabel) {
         console.error("Elemen tombol tema tidak ditemukan.");
         return;
     }
@@ -39,7 +38,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const darkMode = theme === "dark";
 
-        themeIcon.textContent = darkMode ? "☀" : "☾";
         themeLabel.textContent = darkMode ? "Dark Mode" : "Light Mode";
 
         themeToggle.setAttribute(

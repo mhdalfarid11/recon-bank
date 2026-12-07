@@ -239,10 +239,10 @@ $reportQuery = array_merge(
 
             <?php
             $reportCards = [
-                ['#', 'Total Laporan', $reportTotalRuns, 'Sesuai filter'],
-                ['&#10003;', 'Proses Selesai', $reportTotalCompleted, 'Completed'],
-                ['&#10003;', 'Transaksi Cocok', $reportTotalMatched, 'Matched records'],
-                ['!', 'Belum Cocok', $reportTotalUnmatched, 'Unmatched records']
+                ['file-text', 'Total Laporan', $reportTotalRuns, 'Sesuai filter'],
+                ['check-circle', 'Proses Selesai', $reportTotalCompleted, 'Completed'],
+                ['compare', 'Transaksi Cocok', $reportTotalMatched, 'Matched records'],
+                ['alert-triangle', 'Belum Cocok', $reportTotalUnmatched, 'Unmatched records']
             ];
             ?>
 
@@ -251,7 +251,7 @@ $reportQuery = array_merge(
                 <div class="rb-results-card">
 
                     <div class="rb-results-card-icon">
-                        <?= $card[0] ?>
+                        <?= rb_icon((string) $card[0], 'icon icon-lg') ?>
                     </div>
 
                     <div>

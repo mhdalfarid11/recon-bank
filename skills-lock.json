@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "anti-ai-slop-ui": {
+      "commit": "c0d1ecbc3833baa1fc8cae228925315ca1210ef1",
+      "computedHash": "bbed15ee1da19dddff7355caccaa889c681c2b6e121e8d8331c914cd77b31523",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "rwcod/anti-ai-slop-ui",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

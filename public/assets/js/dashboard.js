@@ -6,14 +6,9 @@ document.addEventListener("DOMContentLoaded", function () {
     // =================================
 
     const themeToggle = document.getElementById("themeToggle");
-    const themeIcon = document.getElementById("themeIcon");
 
     function applyTheme(theme) {
         document.documentElement.setAttribute("data-theme", theme);
-
-        if (themeIcon) {
-            themeIcon.textContent = theme === "dark" ? "☀" : "☾";
-        }
 
         if (themeToggle) {
             themeToggle.setAttribute(
@@ -71,6 +66,11 @@ document.addEventListener("DOMContentLoaded", function () {
             sidebarToggle.setAttribute(
                 "aria-label",
                 collapsed ? "Perbesar sidebar" : "Ciutkan sidebar"
+            );
+
+            sidebarToggle.setAttribute(
+                "aria-expanded",
+                collapsed ? "false" : "true"
             );
         });
     }

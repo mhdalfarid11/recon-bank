@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../components/icons.php';
+
 if (!isset($csrfToken)) {
     throw new RuntimeException('Token keamanan tidak tersedia.');
 }
@@ -15,6 +17,18 @@ $error = $error ?? '';
 
     <title>Sign In | ReconBank</title>
 
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem("reconbank-theme");
+                if (saved === "dark" || saved === "light") {
+                    document.documentElement.setAttribute("data-theme", saved);
+                }
+            } catch (error) { }
+        })();
+    </script>
+
+    <link rel="stylesheet" href="assets/css/tokens.css">
     <link rel="stylesheet" href="assets/css/login.css">
 </head>
 
@@ -95,7 +109,10 @@ $error = $error ?? '';
                         class="theme-toggle"
                         aria-label="Aktifkan dark mode"
                         title="Ganti tema">
-                        <span id="themeIcon">☾</span>
+                        <span id="themeIcon" class="icon-slot">
+                            <span class="theme-icon theme-icon-moon"><?= rb_icon('moon') ?></span>
+                            <span class="theme-icon theme-icon-sun"><?= rb_icon('sun') ?></span>
+                        </span>
                     </button>
                 </div>
 
@@ -177,13 +194,13 @@ $error = $error ?? '';
 
                     <button type="submit" class="login-button">
                         <span>Sign In</span>
-                        <span class="button-arrow">→</span>
+                        <span class="button-arrow"><?= rb_icon('arrow-right') ?></span>
                     </button>
 
                 </form>
 
                 <div class="access-notice">
-                    <span class="notice-icon">◆</span>
+                    <span class="notice-icon"><?= rb_icon('shield', 'icon icon-sm') ?></span>
 
                     <p>
                         Authorized personnel only.
